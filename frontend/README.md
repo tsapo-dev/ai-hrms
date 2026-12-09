@@ -1,5 +1,17 @@
 # React + TypeScript + Vite
 
+## Connecting to the backend
+
+The frontend calls the FastAPI backend through `/api`. During development, Vite proxies `/api` requests to `http://127.0.0.1:8000` by default. Override the proxy target with `API_PROXY_TARGET` in a local frontend `.env` file if needed.
+
+Start the backend from `backend/` with the setup steps in [backend/README.md](../backend/README.md), then start the frontend from `frontend/`:
+
+```powershell
+npm run dev
+```
+
+The application header displays API and Supabase connectivity based on `GET /api/health`. Supabase credentials remain server-side in `backend/.env`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
