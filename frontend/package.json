@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node --test",
     "preview": "vite preview"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
+    "@supabase/supabase-js": "2.120.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.6",
     "lucide-react": "^1.89.0",

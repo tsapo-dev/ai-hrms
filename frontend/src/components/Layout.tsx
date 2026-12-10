@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTheme } from 'next-themes'
 import { useQuery } from '@tanstack/react-query'
 import { getHealth } from '../services/api'
+import { useAuth } from '../auth/useAuth'
+import { useCurrentUser } from '../auth/useCurrentUser'
 import {
   Bell, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
   ClipboardCheck, ContactRound, FileText, LayoutDashboard, Menu,
@@ -101,6 +103,9 @@ export default function Layout() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const { theme, setTheme } = useTheme()
+  const { user, signOut } = useAuth()
+  const { state: currentUserState } = useCurrentUser()
+  const [signOutError, setSignOutError] = useState('')
   const location = useLocation()
   const health = useQuery({
     queryKey: ['backend-health'],
@@ -108,6 +113,38 @@ export default function Layout() {
     refetchInterval: 30_000,
     retry: 1,
   })
+  const healthLabel = health.status === 'pending'
+    ? 'Connecting to API'
+    : health.status === 'error'
+      ? 'API unavailable'
+      : `API connected · ${health.data.application}`
+  const healthTone = health.status === 'error'
+    ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'
+    : health.status === 'success'
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+  const healthDotTone = health.status === 'error'
+    ? 'bg-red-500'
+    : health.status === 'success'
+      ? 'bg-emerald-500'
+      : 'bg-slate-400 animate-pulse'
+  const identity = user?.email || 'Authenticated user'
+  const initials = user?.email?.slice(0, 2).toUpperCase() || 'U'
+  const applicationUser = currentUserState.status === 'ready' && currentUserState.authUserId === user?.id
+    ? currentUserState.data.applicationUser
+    : null
+  const applicationRoles = currentUserState.status === 'ready' && currentUserState.authUserId === user?.id
+    ? currentUserState.data.roles
+    : []
+  const organisationScopes = currentUserState.status === 'ready' && currentUserState.authUserId === user?.id
+    ? currentUserState.data.scopes
+    : []
+
+  async function handleSignOut() {
+    const message = await signOut()
+    if (message) setSignOutError(message)
+    else setProfileOpen(false)
+  }
 
   const pageName = navSections.flatMap(s => s.items).find(i => location.pathname === i.path || location.pathname.startsWith(i.path + '/'))?.label
 
@@ -123,21 +160,20 @@ export default function Layout() {
             <Search size={16} /><span className="ml-2">Search employees, documents, records...</span><span className="ml-auto hidden rounded border border-slate-200 px-1.5 text-xs sm:block dark:border-slate-700">⌘K</span>
           </button>
           <div className="ml-auto flex items-center gap-1">
-            <div className={`hidden items-center rounded-full px-2.5 py-1 text-[11px] sm:flex ${health.isError ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300' : health.data ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`} role="status" aria-live="polite">
-              <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${health.isError ? 'bg-red-500' : health.data ? 'bg-emerald-500' : 'bg-slate-400 animate-pulse'}`} />
-              {health.isError
-                ? 'Backend unavailable'
-                : health.data
-                  ? `API connected · Supabase ${health.data.supabase.replace('_', ' ')}`
-                  : 'Connecting'}
+            <div className={`hidden items-center rounded-full px-2.5 py-1 text-[11px] sm:flex ${healthTone}`} role="status" aria-live="polite">
+              <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${healthDotTone}`} />
+              {healthLabel}
             </div>
             <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Toggle theme">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
             <NavLink to="/notifications" className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Notifications"><Bell size={18} /><span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-red-500 dark:border-[#111b2e]" /></NavLink>
             <div className="relative ml-2">
               <button onClick={() => setProfileOpen(!profileOpen)} className="flex items-center rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">AO</div><ChevronDown size={14} className="ml-1 text-slate-400" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{initials}</div><ChevronDown size={14} className="ml-1 text-slate-400" />
               </button>
-              {profileOpen && <div className="absolute right-0 mt-2 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"><div className="px-3 py-2"><div className="font-medium text-slate-900 dark:text-white">Amara Okafor</div><div className="text-xs text-slate-500">HR Administrator</div></div><NavLink to="/settings/account" className="block rounded px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">My account</NavLink><NavLink to="/settings/appearance" className="block rounded px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">Appearance</NavLink></div>}
+              {profileOpen && <div className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"><div className="px-3 py-2"><div className="truncate font-medium text-slate-900 dark:text-white">{identity}</div><div className="text-xs text-slate-500">Supabase account</div></div>{applicationUser && <div className="border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800"><div className="text-slate-500">Application user</div><div className="break-all text-slate-700 dark:text-slate-300">{applicationUser.id}</div><div className="mt-1 text-slate-500">Account status: {applicationUser.account_status}</div>{applicationUser.profile_id ? <div className="mt-1 break-all text-slate-600 dark:text-slate-400">Linked employee profile: {applicationUser.profile_id}</div> : <div className="mt-1 text-slate-600 dark:text-slate-400">No employee profile linked</div>}</div>}{applicationUser && <div className="border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800"><div className="mb-1 font-medium text-slate-600 dark:text-slate-300">Application roles</div>{applicationRoles.length ? applicationRoles.map((role) => <div key={role.id} className="py-0.5 text-slate-700 dark:text-slate-300">{role.role_name} <span className="text-slate-500">({role.role_code})</span></div>) : <div className="text-slate-500">No active roles assigned</div>}</div>}{applicationUser && <div className="border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800"><div className="mb-1 font-medium text-slate-600 dark:text-slate-300">Organisation scopes</div>{organisationScopes.length ? organisationScopes.map((scope) => {
+                const targetId = scope.scope_type === 'cluster' ? scope.cluster_id : scope.scope_type === 'sbu' ? scope.sbu_id : scope.scope_type === 'department' ? scope.department_id : null
+                return <div key={scope.id} className="break-all py-0.5 text-slate-700 dark:text-slate-300">{scope.scope_type}{targetId ? ` · ${targetId}` : ''}</div>
+              }) : <div className="text-slate-500">No access scopes assigned</div>}</div>}{signOutError && <div className="px-3 pb-2 text-xs text-red-600" role="alert">{signOutError}</div>}<NavLink to="/settings/account" className="block rounded px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">My account</NavLink><NavLink to="/settings/appearance" className="block rounded px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">Appearance</NavLink><button onClick={handleSignOut} className="block w-full rounded px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">Sign out</button></div>}
             </div>
           </div>
         </header>
