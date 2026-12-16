@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 import httpx
@@ -10,6 +11,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+
+
+logger = logging.getLogger(__name__)
 
 
 def error_payload(code: str, message: str, details: Any = None) -> dict[str, Any]:
@@ -97,8 +101,12 @@ async def supabase_api_error_handler(
     request: Request,
     exc: APIError,
 ) -> JSONResponse:
-    del request
     sqlstate = str(getattr(exc, "code", "") or "")
+    logger.error(
+        "Supabase/PostgREST request failed with database error code %s on %s",
+        sqlstate or "unknown",
+        request.url.path,
+    )
     status_map = {
         "P0001": (422, "database_rule_violation", "The request violates a database rule"),
         "PGRST301": (401, "unauthorized", "The database rejected the access token"),

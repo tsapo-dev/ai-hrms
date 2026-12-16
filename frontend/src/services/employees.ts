@@ -29,6 +29,11 @@ export interface Employee {
   gender: Gender | null
   email: string | null
   phone: string | null
+  residential_address: string | null
+  emergency_contact_name: string | null
+  emergency_contact_phone: string | null
+  emergency_contact_relationship: string | null
+  profile_photo_path: string | null
   hire_date: string
   employment_status: EmploymentStatus
   is_active: boolean
@@ -36,6 +41,47 @@ export interface Employee {
 }
 
 export type EmployeePage = Page<Employee>
+
+export interface EmployeeRegistration {
+  employee_number: string
+  first_name: string
+  surname: string
+  hire_date: string
+  position_id: string
+  other_names?: string | null
+  date_of_birth?: string | null
+  gender?: Gender | null
+  national_id?: string | null
+  passport_number?: string | null
+  email?: string | null
+  phone?: string | null
+  residential_address?: string | null
+  emergency_contact_name?: string | null
+  emergency_contact_phone?: string | null
+  emergency_contact_relationship?: string | null
+  reporting_manager_id?: string | null
+  notes?: string | null
+}
+
+export interface EmployeeProfilePatch {
+  first_name?: string
+  surname?: string
+  other_names?: string | null
+  date_of_birth?: string | null
+  gender?: Gender | null
+  national_id?: string | null
+  passport_number?: string | null
+  email?: string | null
+  phone?: string | null
+  residential_address?: string | null
+  emergency_contact_name?: string | null
+  emergency_contact_phone?: string | null
+  emergency_contact_relationship?: string | null
+}
+
+export interface EmployeeCreated {
+  id: string
+}
 
 export interface EmployeeListRequest {
   limit?: number
@@ -47,6 +93,45 @@ export interface EmployeeListRequest {
   employment_status?: EmploymentStatus
   active_employment?: boolean
   is_active?: boolean
+}
+
+export interface EmployeeRegistrationPosition {
+  id: string
+  sbu_id: string
+  department_id: string
+  is_active: boolean
+}
+
+export interface EmployeeRegistrationDepartmentLink {
+  sbu_id: string
+  department_id: string
+  is_active: boolean
+  department?: { id: string; is_active: boolean } | null
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isValidEmployeeRegistrationPosition(
+  sbuId: string,
+  departmentId: string,
+  positionId: string,
+  links: readonly EmployeeRegistrationDepartmentLink[],
+  positions: readonly EmployeeRegistrationPosition[],
+): boolean {
+  const departmentIsLinked = links.some(
+    (link) =>
+      link.sbu_id === sbuId &&
+      link.department_id === departmentId &&
+      link.is_active &&
+      link.department?.is_active === true,
+  )
+  return departmentIsLinked && positions.some(
+    (position) =>
+      position.id === positionId &&
+      position.sbu_id === sbuId &&
+      position.department_id === departmentId &&
+      position.is_active,
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -99,6 +184,11 @@ function parseEmployee(value: unknown): Employee {
     !(value.date_of_birth === null || isDate(value.date_of_birth)) ||
     !isGender(value.gender) ||
     !isNullableString(value.email) || !isNullableString(value.phone) || !isDate(value.hire_date) ||
+    !isNullableString(value.residential_address) ||
+    !isNullableString(value.emergency_contact_name) ||
+    !isNullableString(value.emergency_contact_phone) ||
+    !isNullableString(value.emergency_contact_relationship) ||
+    !isNullableString(value.profile_photo_path) ||
     typeof value.employment_status !== 'string' ||
     !employmentStatuses.has(value.employment_status as EmploymentStatus) ||
     typeof value.is_active !== 'boolean' ||
@@ -115,6 +205,11 @@ function parseEmployee(value: unknown): Employee {
     gender: value.gender,
     email: value.email,
     phone: value.phone,
+    residential_address: value.residential_address,
+    emergency_contact_name: value.emergency_contact_name,
+    emergency_contact_phone: value.emergency_contact_phone,
+    emergency_contact_relationship: value.emergency_contact_relationship,
+    profile_photo_path: value.profile_photo_path,
     hire_date: value.hire_date,
     employment_status: value.employment_status as EmploymentStatus,
     is_active: value.is_active,
@@ -148,16 +243,36 @@ function buildQuery(parameters: EmployeeListRequest): string {
   return query.size ? `?${query.toString()}` : ''
 }
 
-export function createEmployeeService(get: (path: string) => Promise<unknown> = apiFetch) {
+export function createEmployeeService(
+  request: (path: string, init?: RequestInit) => Promise<unknown> = apiFetch,
+) {
   return {
     async listEmployees(parameters: EmployeeListRequest = {}): Promise<EmployeePage> {
-      return parsePage(await get(`employees${buildQuery(parameters)}`))
+      return parsePage(await request(`employees${buildQuery(parameters)}`))
     },
     async getEmployee(profileId: string): Promise<Employee> {
-      return parseEmployee(await get(`employees/${encodeURIComponent(profileId)}`))
+      return parseEmployee(await request(`employees/${encodeURIComponent(profileId)}`))
     },
     async getEmploymentHistory(profileId: string): Promise<EmploymentSummary[]> {
-      return parseHistory(await get(`employees/${encodeURIComponent(profileId)}/employment-history`))
+      return parseHistory(await request(`employees/${encodeURIComponent(profileId)}/employment-history`))
+    },
+    async createEmployee(payload: EmployeeRegistration): Promise<EmployeeCreated> {
+      const value = await request('employees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!isRecord(value) || typeof value.id !== 'string' || !uuidPattern.test(value.id)) {
+        throw invalidResponse()
+      }
+      return { id: value.id }
+    },
+    async updateEmployee(profileId: string, payload: EmployeeProfilePatch): Promise<Employee> {
+      return parseEmployee(await request(`employees/${encodeURIComponent(profileId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }))
     },
   }
 }
@@ -167,3 +282,5 @@ const employeeService = createEmployeeService()
 export const listEmployees = employeeService.listEmployees
 export const getEmployee = employeeService.getEmployee
 export const getEmploymentHistory = employeeService.getEmploymentHistory
+export const createEmployee = employeeService.createEmployee
+export const updateEmployee = employeeService.updateEmployee

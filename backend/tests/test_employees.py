@@ -57,6 +57,7 @@ class FakeDB:
         self.assignment = assignment()
         self.fail_code = None
         self.fail_message = "mock denial"
+        self.hide_profile_update = False
 
     def table(self, name):
         return Query(self, name)
@@ -96,6 +97,8 @@ class Query:
         self.db.calls.append((self.action, self.table, deepcopy(self.payload), list(self.filters)))
         if self.table == "profiles":
             if self.action == "update":
+                if self.db.hide_profile_update:
+                    return Result([], count=0)
                 self.db.profile.update(self.payload)
             return Result([deepcopy(self.db.profile)], count=1)
         if self.table == "employee_assignments":
@@ -146,6 +149,7 @@ def test_employee_list_pagination_search_and_filters(client):
     assert response.json()["items"][0]["current_employment"]["position_title"] == "Analyst"
     selects = [call for call in client.fake_db.calls if call[0] == "select"]
     assert selects[0][1] == "profiles"
+    assert "employee_assignments!employee_assignments_profile_id_fkey!inner" in selects[0][2]
     assert "employee_assignments.positions.sbu_id" in str(
         [call for call in client.fake_db.calls if call[0] == "select"]
     )
@@ -176,11 +180,42 @@ def test_registration_uses_exact_rpc_arguments_without_direct_inserts(client):
                    for item in client.fake_db.calls)
 
 
+def test_registration_forwards_optional_reporting_manager_and_notes(client):
+    manager_id = str(uuid4())
+    body = registration_body()
+    body.update({"reporting_manager_id": manager_id, "notes": "Initial assignment note"})
+
+    response = client.post("/api/v1/employees", json=body)
+
+    assert response.status_code == 201
+    call = next(item for item in client.fake_db.calls if item[0] == "rpc")
+    assert call[2]["p_reporting_manager_id"] == manager_id
+    assert call[2]["p_notes"] == "Initial assignment note"
+
+
 def test_registration_validation_and_missing_protected_fields(client):
     missing_id = registration_body(); missing_id.pop("national_id")
     assert client.post("/api/v1/employees", json=missing_id).status_code == 422
     body = registration_body(); body["id"] = str(uuid4())
     assert client.post("/api/v1/employees", json=body).status_code == 422
+
+
+def test_duplicate_registration_identifier_returns_conflict(client):
+    client.fake_db.fail_code = "23505"
+
+    response = client.post("/api/v1/employees", json=registration_body())
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "conflict"
+
+
+def test_inactive_or_invalid_position_is_rejected_by_database_function(client):
+    client.fake_db.fail_code = "P0001"
+    client.fake_db.fail_message = "The selected position does not exist or is inactive."
+
+    response = client.post("/api/v1/employees", json=registration_body())
+
+    assert response.status_code == 422
 
 
 def test_profile_update_rejects_self_and_protected_fields(client):
@@ -194,6 +229,36 @@ def test_profile_update_rejects_self_and_protected_fields(client):
     assert response.status_code == 200
     assert not any(item[0] in {"insert", "update"} and item[1] == "employee_assignments"
                    for item in client.fake_db.calls)
+
+
+def test_super_administrator_cannot_update_own_linked_profile(client):
+    self_id = str(uuid4())
+    app.dependency_overrides[get_active_user_roles] = lambda: [
+        {"role_code": "super_administrator"}
+    ]
+    app.dependency_overrides[get_current_app_user] = lambda: {
+        "id": str(uuid4()), "profile_id": self_id, "account_status": "active"
+    }
+
+    response = client.patch(
+        f"/api/v1/employees/{self_id}", json={"first_name": "Changed"}
+    )
+
+    assert response.status_code == 403
+    assert not any(item[0] == "update" and item[1] == "profiles"
+                   for item in client.fake_db.calls)
+
+
+def test_hr_profile_update_respects_database_scope_filter(client):
+    client.fake_db.hide_profile_update = True
+
+    response = client.patch(
+        f"/api/v1/employees/{PROFILE_ID}", json={"first_name": "Changed"}
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+    assert client.fake_db.profile["first_name"] == "Ada"
 
 
 def test_transfer_uses_exact_rpc_and_parameters_only(client):

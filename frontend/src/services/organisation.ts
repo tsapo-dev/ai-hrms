@@ -76,12 +76,62 @@ export interface SbuDepartmentLink {
   is_active: boolean
   created_at: string
   updated_at: string
-  department: { id: string; name: string; code: string; is_active: boolean } | null
+  department?: { id: string; name: string; code: string; is_active: boolean } | null
 }
 
 export interface PageRequest {
   limit?: number
   offset?: number
+}
+
+export interface ClusterInput {
+  name: string
+  code: string
+  description?: string | null
+  address?: string | null
+  city?: string | null
+  country_code?: string | null
+  is_active?: boolean
+}
+
+export interface SbuInput {
+  cluster_id: string
+  name: string
+  code: string
+  description?: string | null
+  is_active?: boolean
+}
+
+export interface DepartmentInput {
+  name: string
+  code: string
+  description?: string | null
+  is_active?: boolean
+}
+
+export interface PositionInput {
+  sbu_id: string
+  department_id: string
+  title: string
+  position_code: string
+  description?: string | null
+  employment_category?: string | null
+  is_active?: boolean
+}
+
+export type OrganisationRequest = (path: string, init?: RequestInit) => Promise<unknown>
+
+export function isActiveSbuDepartmentRelationship(
+  sbuId: string,
+  departmentId: string,
+  relationships: readonly SbuDepartmentLink[],
+): boolean {
+  return relationships.some(
+    (relationship) =>
+      relationship.sbu_id === sbuId &&
+      relationship.department_id === departmentId &&
+      relationship.is_active,
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -189,8 +239,8 @@ function parseSbuDepartmentLink(value: unknown): SbuDepartmentLink {
     !isTimestamp(value.created_at) || !isTimestamp(value.updated_at)
   ) throw invalidResponse()
 
-  let department: SbuDepartmentLink['department'] = null
-  if (value.department !== null) {
+  let department: SbuDepartmentLink['department']
+  if ('department' in value && value.department !== null) {
     if (
       !isRecord(value.department) || !isString(value.department.id) ||
       !isString(value.department.name) || !isString(value.department.code) ||
@@ -202,11 +252,21 @@ function parseSbuDepartmentLink(value: unknown): SbuDepartmentLink {
       code: value.department.code,
       is_active: value.department.is_active,
     }
+  } else if ('department' in value) {
+    department = null
   }
-  return { ...value, department } as unknown as SbuDepartmentLink
+  return { ...value, ...(department === undefined ? {} : { department }) } as unknown as SbuDepartmentLink
 }
 
-export function createOrganisationService(get: (path: string) => Promise<unknown> = apiFetch) {
+function jsonRequest(method: 'POST' | 'PATCH', body: object): RequestInit {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }
+}
+
+export function createOrganisationService(get: OrganisationRequest = apiFetch) {
   const listClusters = (parameters: PageRequest & { is_active?: boolean } = {}) =>
     pageRequest(get, 'organisation/clusters', parameters, parseCluster)
   const listSbus = (parameters: PageRequest & { cluster_id?: string; is_active?: boolean } = {}) =>
@@ -234,6 +294,34 @@ export function createOrganisationService(get: (path: string) => Promise<unknown
     return { clusters: value.clusters.map(parseClusterNode) }
   }
 
+  const createCluster = async (payload: ClusterInput) =>
+    parseCluster(await get('organisation/clusters', jsonRequest('POST', payload)))
+  const updateCluster = async (id: string, payload: Partial<ClusterInput>) =>
+    parseCluster(await get(`organisation/clusters/${encodeURIComponent(id)}`, jsonRequest('PATCH', payload)))
+  const createSbu = async (payload: SbuInput) =>
+    parseSbu(await get('organisation/sbus', jsonRequest('POST', payload)))
+  const updateSbu = async (id: string, payload: Partial<SbuInput>) =>
+    parseSbu(await get(`organisation/sbus/${encodeURIComponent(id)}`, jsonRequest('PATCH', payload)))
+  const createDepartment = async (payload: DepartmentInput) =>
+    parseDepartment(await get('organisation/departments', jsonRequest('POST', payload)))
+  const updateDepartment = async (id: string, payload: Partial<DepartmentInput>) =>
+    parseDepartment(await get(`organisation/departments/${encodeURIComponent(id)}`, jsonRequest('PATCH', payload)))
+  const createPosition = async (payload: PositionInput) =>
+    parsePosition(await get('organisation/positions', jsonRequest('POST', payload)))
+  const updatePosition = async (id: string, payload: Partial<PositionInput>) =>
+    parsePosition(await get(`organisation/positions/${encodeURIComponent(id)}`, jsonRequest('PATCH', payload)))
+  const addDepartmentToSbu = async (sbuId: string, departmentId: string) =>
+    parseSbuDepartmentLink(await get(
+      `organisation/sbus/${encodeURIComponent(sbuId)}/departments/${encodeURIComponent(departmentId)}`,
+      { method: 'PUT' },
+    ))
+  const removeDepartmentFromSbu = async (sbuId: string, departmentId: string) => {
+    await get(
+      `organisation/sbus/${encodeURIComponent(sbuId)}/departments/${encodeURIComponent(departmentId)}`,
+      { method: 'DELETE' },
+    )
+  }
+
   return {
     listClusters,
     listSbus,
@@ -245,6 +333,16 @@ export function createOrganisationService(get: (path: string) => Promise<unknown
     getDepartment,
     getPosition,
     getOrganisationStructure,
+    createCluster,
+    updateCluster,
+    createSbu,
+    updateSbu,
+    createDepartment,
+    updateDepartment,
+    createPosition,
+    updatePosition,
+    addDepartmentToSbu,
+    removeDepartmentFromSbu,
   }
 }
 
@@ -278,3 +376,13 @@ export const getSbu = organisationService.getSbu
 export const getDepartment = organisationService.getDepartment
 export const getPosition = organisationService.getPosition
 export const getOrganisationStructure = organisationService.getOrganisationStructure
+export const createCluster = organisationService.createCluster
+export const updateCluster = organisationService.updateCluster
+export const createSbu = organisationService.createSbu
+export const updateSbu = organisationService.updateSbu
+export const createDepartment = organisationService.createDepartment
+export const updateDepartment = organisationService.updateDepartment
+export const createPosition = organisationService.createPosition
+export const updatePosition = organisationService.updatePosition
+export const addDepartmentToSbu = organisationService.addDepartmentToSbu
+export const removeDepartmentFromSbu = organisationService.removeDepartmentFromSbu

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
-  AlertTriangle, LockKeyhole, Plus, Search,
+  AlertTriangle, Plus, Search,
 } from 'lucide-react'
 import OrganisationScreen from './OrganisationScreen'
 import RecruitmentReadScreen from './RecruitmentReadScreen'
@@ -9,6 +9,17 @@ import AttendanceReadScreen from './AttendanceReadScreen'
 import LeaveReadScreen from './LeaveReadScreen'
 import NotificationsReadScreen from './NotificationsReadScreen'
 import { AutomationReadScreen, EmailIntegrationsReadScreen } from './AdministrativeReadScreens'
+import AssignmentsReadScreen from './AssignmentsReadScreen'
+import EmployeeDocumentsScreen from './EmployeeDocumentsScreen'
+import ContractsScreen from './ContractsScreen'
+import CandidateDirectoryScreen from './CandidateDirectoryScreen'
+import CandidateProfileScreen from './CandidateProfileScreen'
+import VacancyDirectoryScreen from './VacancyDirectoryScreen'
+import VacancyProfileScreen from './VacancyProfileScreen'
+import ApplicationDirectoryScreen from './ApplicationDirectoryScreen'
+import ApplicationProfileScreen from './ApplicationProfileScreen'
+import InterviewDirectoryScreen from './InterviewDirectoryScreen'
+import InterviewProfileScreen from './InterviewProfileScreen'
 
 function PageHeader({ title, description, action }: { title: string; description: string; action?: string }) {
   return <div className="mb-5 flex items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">{title}</h1><p className="mt-1 text-sm text-slate-500">{description}</p></div>{action && <button className="flex h-10 items-center rounded-md bg-brand-700 px-4 text-sm font-medium text-white"><Plus size={16} className="mr-2"/>{action}</button>}</div>
@@ -24,18 +35,6 @@ function SearchToolbar({ placeholder = 'Search records...' }: { placeholder?: st
 
 function Organisation() {
   return <OrganisationScreen />
-}
-
-function Contracts() {
-  return <><PageHeader title="Contracts" description="Contract directory and upcoming expirations" action="Create contract"/><SearchToolbar placeholder="Search contracts..."/><Table columns={['Employee','Contract','Start date','End date','Status']} rows={[['Amara Okafor','Permanent','14 Mar 2018','—','Active'],['Daniel Mensah','Fixed term','02 Jun 2023','02 Jun 2027','Active'],['Grace Ncube','Fixed term','28 Aug 2024','28 Feb 2027','Expiring']]}/></>
-}
-
-function Documents() {
-  return <><PageHeader title="Employee Documents" description="Private, access-controlled employee records" action="Upload document"/><div className="mb-3 flex items-center rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30"><LockKeyhole size={16} className="mr-2"/>Employee documents are private and access-controlled. Preview availability depends on authorised HR permissions.</div><SearchToolbar placeholder="Search documents..."/><Table columns={['Employee','Document','Category','Expiry','Status']} rows={[['Amara Okafor','Employment Contract','Contract','—','Private'],['Daniel Mensah','Professional Certificate','Qualification','12 Jun 2028','Private'],['Grace Ncube','Right to Work','Compliance','28 Feb 2027','Expiring']]}/></>
-}
-
-function Assignments() {
-  return <><PageHeader title="Employee Assignments" description="Position, reporting line and location assignments" action="Create assignment"/><SearchToolbar/><Table columns={['Employee','Position','Department','Location','Status']} rows={[['Amara Okafor','Head of Human Resources','Human Resources','Lagos HQ','Active'],['Daniel Mensah','Senior Finance Manager','Finance','Accra','Active'],['Michael Adeyemi','IT Infrastructure Analyst','Technology','Lagos HQ','Active']]}/></>
 }
 
 function Administration() {
@@ -63,5 +62,5 @@ function NotFound() {
   return <div className="py-24 text-center"><AlertTriangle size={28} className="mx-auto text-amber-500"/><h1 className="mt-3 text-xl font-semibold">Page not found</h1><p className="mt-1 text-sm text-slate-500">The requested HRMS route does not exist.</p><Link to="/dashboard" className="mt-4 inline-block rounded-md bg-brand-700 px-4 py-2 text-sm text-white">Return to dashboard</Link></div>
 }
 
-const Modules = { Organisation, Recruitment: RecruitmentReadScreen, Leave: LeaveReadScreen, Attendance: AttendanceReadScreen, Contracts, Documents, Assignments, Administration, Settings: SettingsPage, Notifications: NotificationsReadScreen, NotFound }
+const Modules = { Organisation, Recruitment: RecruitmentReadScreen, CandidateDirectory: CandidateDirectoryScreen, CandidateProfile: CandidateProfileScreen, VacancyDirectory: VacancyDirectoryScreen, VacancyProfile: VacancyProfileScreen, ApplicationDirectory: ApplicationDirectoryScreen, ApplicationProfile: ApplicationProfileScreen, InterviewDirectory: InterviewDirectoryScreen, InterviewProfile: InterviewProfileScreen, Leave: LeaveReadScreen, Attendance: AttendanceReadScreen, Contracts: ContractsScreen, Documents: EmployeeDocumentsScreen, Assignments: AssignmentsReadScreen, Administration, Settings: SettingsPage, Notifications: NotificationsReadScreen, NotFound }
 export default Modules

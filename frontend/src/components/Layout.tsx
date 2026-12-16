@@ -15,7 +15,7 @@ const navSections = [
   { title: 'DASHBOARD', items: [{ label: 'Executive Dashboard', path: '/dashboard', icon: LayoutDashboard }] },
   { title: 'WORKFORCE', items: [
     { label: 'Employee Directory', path: '/employees', icon: Users },
-    { label: 'Employee Profiles', path: '/employees/1', icon: ContactRound },
+    { label: 'Employee Profiles', path: '/employees', icon: ContactRound },
     { label: 'Employee Assignments', path: '/assignments', icon: ClipboardCheck },
     { label: 'Contracts', path: '/contracts', icon: FileText },
     { label: 'Employee Documents', path: '/documents', icon: FileText },
@@ -24,6 +24,7 @@ const navSections = [
     { label: 'Clusters', path: '/organisation/clusters', icon: Network },
     { label: 'SBUs', path: '/organisation/sbus', icon: Building2 },
     { label: 'Departments', path: '/organisation/departments', icon: Building2 },
+    { label: 'SBU Departments', path: '/organisation/sbu-departments', icon: Building2 },
     { label: 'Positions', path: '/organisation/positions', icon: ContactRound },
     { label: 'Organisation Structure', path: '/organisation/structure', icon: Network },
   ] },

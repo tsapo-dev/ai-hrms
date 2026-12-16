@@ -29,7 +29,7 @@ function failureState(authUserId: string, error: unknown): CurrentUserState {
     return {
       status: 'forbidden',
       authUserId,
-      message: 'The backend did not find an active AI-HRMS application account for this sign-in. It cannot distinguish an unprovisioned account from an inactive one. Contact an administrator.',
+      message: 'Your Supabase sign-in succeeded, but this login does not have an active AI-HRMS application account. Ask an administrator to verify that the account is linked and active.',
     }
   }
   if (status === null || status >= 500) {

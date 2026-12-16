@@ -223,7 +223,7 @@ test('current-user controller distinguishes 401, 403 and temporary backend failu
   const forbidden = new CurrentUserController(async () => { throw new ApiRequestError(403, 'forbidden') })
   await forbidden.loadForUser('auth-id', false)
   assert.equal(forbidden.getSnapshot().status, 'forbidden')
-  assert.match(forbidden.getSnapshot().message, /cannot distinguish/)
+  assert.match(forbidden.getSnapshot().message, /linked and active/)
 
   const unavailable = new CurrentUserController(async () => { throw new Error('network unavailable') })
   await unavailable.loadForUser('auth-id', false)

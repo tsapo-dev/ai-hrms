@@ -1,7 +1,10 @@
+import json
 from copy import deepcopy
 from datetime import datetime, timezone
+from decimal import Decimal
 from uuid import uuid4
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
@@ -216,6 +219,58 @@ def test_candidate_validation_protected_fields_and_scope_denial(client):
     assert response.status_code == 403
 
 
+def test_candidate_patch_serializes_decimal_without_losing_precision(client):
+    response = client.patch(
+        f"/api/v1/recruitment/candidates/{CID}",
+        json={"years_of_experience": "123.45"},
+    )
+    assert response.status_code == 200
+    update_call = next(call for call in client.fake_db.calls if call[0] == "update")
+    update_payload = update_call[2]
+    assert update_payload == {"years_of_experience": "123.45"}
+    assert json.loads(json.dumps(update_payload)) == {"years_of_experience": "123.45"}
+    assert Decimal(str(response.json()["years_of_experience"])) == Decimal("123.45")
+    assert response.json()["first_name"] == "Katherine"
+
+
+def test_candidate_patch_string_fields_leave_omitted_fields_unchanged(client):
+    response = client.patch(
+        f"/api/v1/recruitment/candidates/{CID}",
+        json={"first_name": "Katherine Updated"},
+    )
+    assert response.status_code == 200
+    update_call = next(call for call in client.fake_db.calls if call[0] == "update")
+    assert update_call[2] == {"first_name": "Katherine Updated"}
+    assert response.json()["first_name"] == "Katherine Updated"
+    assert response.json()["email"] == "kj@example.test"
+    assert Decimal(str(response.json()["years_of_experience"])) == Decimal("3.5")
+
+
+def test_candidate_patch_serializes_multiple_fields_and_preserves_explicit_null(client):
+    response = client.patch(
+        f"/api/v1/recruitment/candidates/{CID}",
+        json={
+            "first_name": "Katherine Updated",
+            "date_of_birth": "1990-01-02",
+            "years_of_experience": "4.75",
+            "email": None,
+        },
+    )
+    assert response.status_code == 200
+    update_call = next(call for call in client.fake_db.calls if call[0] == "update")
+    update_payload = update_call[2]
+    assert update_payload == {
+        "first_name": "Katherine Updated",
+        "date_of_birth": "1990-01-02",
+        "years_of_experience": "4.75",
+        "email": None,
+    }
+    assert json.loads(json.dumps(update_payload)) == update_payload
+    assert response.json()["first_name"] == "Katherine Updated"
+    assert response.json()["email"] is None
+    assert Decimal(str(response.json()["years_of_experience"])) == Decimal("4.75")
+
+
 def test_candidate_scope_reads_and_rpc_writes(client):
     listed = client.get(f"/api/v1/recruitment/candidates/{CID}/scopes")
     assert listed.status_code == 200
@@ -250,6 +305,61 @@ def test_vacancy_list_create_update_and_filter(client):
     assert client.patch(f"/api/v1/recruitment/vacancies/{VID}", json={"vacancy_status": None}).status_code == 422
 
 
+def test_vacancy_create_serializes_uuid_decimal_and_date_values(client):
+    response = client.post("/api/v1/recruitment/vacancies", json={
+        "vacancy_code": "VAC-JSON-001",
+        "title": "Precision test",
+        "sbu_id": SBU,
+        "department_id": DEPT,
+        "position_id": PID,
+        "salary_min": "1234.50",
+        "salary_max": "1500.00",
+        "opening_date": "2026-06-01",
+        "closing_date": "2026-06-30",
+    })
+    assert response.status_code == 201
+    insert_call = next(call for call in client.fake_db.calls if call[0] == "insert" and call[1] == "vacancies")
+    insert_payload = insert_call[2]
+    assert json.loads(json.dumps(insert_payload)) == insert_payload
+    assert insert_payload["sbu_id"] == SBU
+    assert insert_payload["department_id"] == DEPT
+    assert insert_payload["position_id"] == PID
+    assert insert_payload["salary_min"] == "1234.50"
+    assert insert_payload["salary_max"] == "1500.00"
+    assert insert_payload["opening_date"] == "2026-06-01"
+    assert insert_payload["closing_date"] == "2026-06-30"
+    assert response.json()["vacancy_code"] == "VAC-JSON-001"
+    assert Decimal(str(response.json()["salary_min"])) == Decimal("1234.50")
+    assert response.json()["opening_date"] == "2026-06-01"
+
+
+def test_vacancy_patch_serializes_values_and_keeps_omitted_and_null_fields(client):
+    response = client.patch(f"/api/v1/recruitment/vacancies/{VID}", json={
+        "sbu_id": SBU,
+        "salary_min": "1234.50",
+        "opening_date": "2026-06-02",
+        "position_id": None,
+        "work_location": None,
+    })
+    assert response.status_code == 200
+    update_call = next(call for call in client.fake_db.calls if call[0] == "update" and call[1] == "vacancies")
+    update_payload = update_call[2]
+    assert update_payload == {
+        "sbu_id": SBU,
+        "salary_min": "1234.50",
+        "opening_date": "2026-06-02",
+        "position_id": None,
+        "work_location": None,
+    }
+    assert json.loads(json.dumps(update_payload)) == update_payload
+    assert response.json()["sbu_id"] == SBU
+    assert Decimal(str(response.json()["salary_min"])) == Decimal("1234.50")
+    assert response.json()["opening_date"] == "2026-06-02"
+    assert response.json()["position_id"] is None
+    assert response.json()["work_location"] is None
+    assert response.json()["closing_date"] is None
+
+
 def test_application_create_and_status_update(client):
     body = {"application_number": "APP-002", "candidate_id": CID, "vacancy_id": VID}
     response = client.post("/api/v1/recruitment/applications", json=body)
@@ -262,6 +372,34 @@ def test_application_create_and_status_update(client):
     assert "cv_file_path" not in response.json()
     assert "ai_assessment" not in response.json()
     assert client.patch(f"/api/v1/recruitment/applications/{AID}/status", json={"application_status": "not_a_status"}).status_code == 422
+
+
+def test_application_create_serializes_uuid_and_date_for_postgrest(client):
+    response = client.post("/api/v1/recruitment/applications", json={
+        "application_number": "APP-JSON-001",
+        "candidate_id": CID,
+        "vacancy_id": VID,
+        "application_date": "2026-06-02",
+        "application_source": "Referral",
+    })
+    assert response.status_code == 201
+    insert_call = next(
+        call for call in client.fake_db.calls
+        if call[0] == "insert" and call[1] == "applications"
+    )
+    assert insert_call[2] == {
+        "application_number": "APP-JSON-001",
+        "candidate_id": CID,
+        "vacancy_id": VID,
+        "application_date": "2026-06-02",
+        "application_source": "Referral",
+    }
+    assert json.loads(json.dumps(insert_call[2])) == insert_call[2]
+    assert response.json()["application_number"] == "APP-JSON-001"
+    assert response.json()["candidate_id"] == CID
+    assert response.json()["vacancy_id"] == VID
+    assert response.json()["application_date"] == "2026-06-02"
+    assert response.json()["application_status"] == "submitted"
 
 
 def test_interview_scheduling_participants_attendance_and_feedback_rpc(client):
@@ -294,6 +432,79 @@ def test_interview_date_and_participant_identity_validation(client):
     assert client.post("/api/v1/recruitment/interviews", json=bad).status_code == 422
     bad_participant = {"user_id": "88888888-8888-4888-8888-888888888888", "external_name": "External"}
     assert client.post(f"/api/v1/recruitment/interviews/{IID}/participants", json=bad_participant).status_code == 422
+
+
+def test_interview_create_sends_json_compatible_uuid_and_datetime_payload(client):
+    response = client.post("/api/v1/recruitment/interviews", json={
+        "application_id": AID,
+        "interview_type": "virtual",
+        "scheduled_start": "2026-06-03T10:00:00+03:00",
+        "scheduled_end": "2026-06-03T11:00:00+03:00",
+    })
+    assert response.status_code == 201
+    insert_call = next(
+        call for call in client.fake_db.calls
+        if call[0] == "insert" and call[1] == "interviews"
+    )
+    serialized = httpx.Request(
+        "POST", "https://postgrest.test/interviews", json=insert_call[2]
+    ).content
+    postgrest_payload = json.loads(serialized)
+    assert postgrest_payload["application_id"] == AID
+    assert postgrest_payload["scheduled_start"] == "2026-06-03T10:00:00+03:00"
+    assert postgrest_payload["scheduled_end"] == "2026-06-03T11:00:00+03:00"
+    assert postgrest_payload["interview_status"] == "scheduled"
+    assert postgrest_payload["interview_number"] == 1
+    assert response.json()["application_id"] == AID
+
+
+def test_interview_patch_serializes_schedule_and_preserves_omitted_and_null_fields(client):
+    response = client.patch(f"/api/v1/recruitment/interviews/{IID}", json={
+        "scheduled_start": "2026-06-04T10:00:00+03:00",
+        "scheduled_end": None,
+        "interview_title": None,
+    })
+    assert response.status_code == 200
+    update_call = next(
+        call for call in client.fake_db.calls
+        if call[0] == "update" and call[1] == "interviews"
+    )
+    serialized = httpx.Request(
+        "PATCH", "https://postgrest.test/interviews", json=update_call[2]
+    ).content
+    postgrest_payload = json.loads(serialized)
+    assert postgrest_payload == {
+        "scheduled_start": "2026-06-04T10:00:00+03:00",
+        "scheduled_end": None,
+        "interview_title": None,
+    }
+    assert "interview_status" not in postgrest_payload
+    assert response.json()["scheduled_start"] == "2026-06-04T10:00:00+03:00"
+    assert response.json()["scheduled_end"] is None
+    assert response.json()["interview_title"] is None
+
+
+def test_internal_participant_create_sends_json_compatible_user_uuid(client):
+    user_id = "88888888-8888-4888-8888-888888888888"
+    response = client.post(
+        f"/api/v1/recruitment/interviews/{IID}/participants",
+        json={"user_id": user_id, "participant_role": "panel_chair"},
+    )
+    assert response.status_code == 201
+    insert_call = next(
+        call for call in client.fake_db.calls
+        if call[0] == "insert" and call[1] == "interview_participants"
+    )
+    serialized = httpx.Request(
+        "POST", "https://postgrest.test/interview_participants", json=insert_call[2]
+    ).content
+    postgrest_payload = json.loads(serialized)
+    assert postgrest_payload == {
+        "user_id": user_id,
+        "participant_role": "panel_chair",
+        "interview_id": IID,
+    }
+    assert response.json()["user_id"] == user_id
 
 
 def test_role_denial_rls_and_rpc_feedback_error_mapping(client):

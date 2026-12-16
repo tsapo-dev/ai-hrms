@@ -241,6 +241,15 @@ Profile patch fields are limited to first/other/surname, date of birth, gender, 
 
 Registration calls `register_employee` using the recovered `p_employee_number`, `p_first_name`, `p_surname`, `p_hire_date`, `p_position_id`, `p_other_names`, `p_date_of_birth`, `p_gender`, `p_national_id`, `p_passport_number`, `p_email`, `p_phone`, `p_residential_address`, `p_emergency_contact_name`, `p_emergency_contact_phone`, `p_emergency_contact_relationship`, `p_profile_photo_path`, `p_reporting_manager_id` and `p_notes` parameters. Transfers call `transfer_employee` using `p_profile_id`, `p_new_position_id`, `p_transfer_date`, `p_transfer_reason`, `p_reporting_manager_id` and `p_notes`. Assignment history is changed only inside the existing reviewed database function; the API does not directly insert or update `employee_assignments`.
 
+## Contracts API
+
+| Method and path | Purpose | Permission |
+| --- | --- | --- |
+| `GET /contracts` | Paginated contract listing; supports contract-number/type search, `profile_id`, and `contract_status` | Authenticated; contract and linked-profile RLS determine visible records |
+| `POST /contracts` | Create a contract using the existing `contracts` table | `super_administrator`, `hr_manager`, or `hr_officer`; contract RLS enforces profile scope |
+
+Contract creation accepts the employee profile ID, caller-provided unique contract number, contract type, start date, optional expiry/probation dates, and notice period. Contract types and statuses follow the recovered database checks. The database supplies the initial active status and `not_due` renewal status. The API does not read or write compensation records, does not generate contract numbers, and does not expose contract update or termination operations.
+
 ## Recruitment API
 
 Recruitment routes use `/api/v1/recruitment`. All reads and table operations use the verified caller's Supabase token; PostgreSQL RLS filters results and validates organisation access. List responses use `{ "items": [], "total": 0, "limit": 50, "offset": 0 }`.
@@ -390,4 +399,15 @@ Automation rule responses omit executable trigger configuration, conditions, act
 
 No recovered audit-event table, actor/action history, before/after record snapshots, or audit-specific function exists. `updated_at` triggers only update timestamps; they do not preserve prior values. `automation_logs` and notification records are not treated as audit history. No authentication activity history or comprehensive user-activity history is available through this schema.
 
-No webhook records or verified background worker are present. Integration credential references exist in `email_integrations`, but are never returned by this API. Storage buckets `candidate-documents` and `employee-documents` are private, and their object policies were not included in the recovered public-schema report; this phase adds no signed document access or storage operations.
+## Employee assignments and documents
+
+| Method and path | Purpose | Permission |
+| --- | --- | --- |
+| `GET /assignments` | Paginated assignment history; supports `profile_id`, `assignment_status`, `sbu_id`, and `department_id` filters | Authenticated; PostgreSQL RLS determines visible assignments |
+| `GET /documents` | Paginated employee-document metadata; supports `profile_id`, `document_type`, and `search` filters | Authenticated; metadata RLS determines visible documents |
+| `POST /documents` | Upload an employee document and create its metadata | `super_administrator`, `hr_manager`, or `hr_officer`; metadata and Storage RLS also apply |
+| `GET /documents/{document_id}/signed-url` | Create a 60-second preview or download URL for a visible employee document | Authenticated; metadata visibility and Storage authorization both apply |
+
+Document uploads accept PDF, JPEG, and PNG files up to 10 MB. Files are stored in the private `employee-documents` bucket; the API does not expose storage paths, does not use a service-role key, and does not provide candidate-document operations, record updates, or deletion. Storage requests use the caller's Supabase token. The migration `supabase/migrations/20261216093400_employee_documents_storage_policies.sql` adds bucket-specific upload and read policies: uploads require an active HR/admin role and profile scope, while reads require visible employee-document metadata. It adds no update or delete policy, and must be applied and verified in the target Supabase project before storage operations will succeed.
+
+No webhook records or verified background worker are present. Integration credential references exist in `email_integrations`, but are never returned by this API. Storage buckets `candidate-documents` and `employee-documents` are private; their object policies were not included in the recovered public-schema report.

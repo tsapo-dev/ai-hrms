@@ -343,12 +343,14 @@ def test_automation_status_filter_accepts_only_recovered_values(client):
     assert response.status_code == 422
 
 
-def test_phase10_database_errors_use_the_common_error_shape(client):
+def test_phase10_database_errors_use_the_common_error_shape(client, caplog):
     client.fake_db.fail_code = "XX000"
     response = client.get("/api/v1/notifications")
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "database_error"
     assert "message" in response.json()["error"]
+    assert "XX000" in caplog.text
+    assert "mock denial" not in caplog.text
 
 
 def test_no_audit_api_claims_automation_logs_as_audit_history():

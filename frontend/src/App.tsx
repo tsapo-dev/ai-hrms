@@ -22,6 +22,14 @@ export default function App() {
             <Route path="/contracts" element={<Modules.Contracts />} />
             <Route path="/documents" element={<Modules.Documents />} />
             <Route path="/organisation/:section" element={<Modules.Organisation />} />
+            <Route path="/recruitment/vacancies" element={<Modules.VacancyDirectory />} />
+            <Route path="/recruitment/vacancies/:id" element={<Modules.VacancyProfile />} />
+            <Route path="/recruitment/candidates" element={<Modules.CandidateDirectory />} />
+            <Route path="/recruitment/candidates/:id" element={<Modules.CandidateProfile />} />
+            <Route path="/recruitment/applications" element={<Modules.ApplicationDirectory />} />
+            <Route path="/recruitment/applications/:id" element={<Modules.ApplicationProfile />} />
+            <Route path="/recruitment/interviews" element={<Modules.InterviewDirectory />} />
+            <Route path="/recruitment/interviews/:id" element={<Modules.InterviewProfile />} />
             <Route path="/recruitment/:section" element={<Modules.Recruitment />} />
             <Route path="/leave/:section?" element={<Modules.Leave />} />
             <Route path="/attendance/:section?" element={<Modules.Attendance />} />

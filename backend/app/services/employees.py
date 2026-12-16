@@ -20,7 +20,10 @@ ASSIGNMENT_SELECT = (
     "sbus!inner(id, name, cluster_id), departments!inner(id, name))"
 )
 PROFILE_WITH_EMPLOYMENT = (
-    PROFILE_COLUMNS + ", employee_assignments!inner(" + ASSIGNMENT_SELECT + ")"
+    PROFILE_COLUMNS
+    + ", employee_assignments!employee_assignments_profile_id_fkey!inner("
+    + ASSIGNMENT_SELECT
+    + ")"
 )
 _RPC_PERMISSION_MESSAGES = {
     "you are not authorised to register employees.",

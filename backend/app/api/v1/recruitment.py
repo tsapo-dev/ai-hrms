@@ -80,7 +80,7 @@ async def patch_candidate(
     candidate_id: UUID, payload: CandidatePatch, db: DBClient, _roles: RecruitmentHR
 ):
     return await service.update_candidate(
-        db, candidate_id, payload.model_dump(exclude_unset=True)
+        db, candidate_id, payload.model_dump(mode="json", exclude_unset=True)
     )
 
 
@@ -138,7 +138,7 @@ async def get_vacancy(vacancy_id: UUID, db: DBClient):
 
 @router.post("/vacancies", response_model=VacancyRead, status_code=status.HTTP_201_CREATED)
 async def create_vacancy(payload: VacancyCreate, db: DBClient, _roles: RecruitmentAdmin):
-    return await service.create_vacancy(db, payload.model_dump())
+    return await service.create_vacancy(db, payload.model_dump(mode="json"))
 
 
 @router.patch("/vacancies/{vacancy_id}", response_model=VacancyRead)
@@ -146,7 +146,7 @@ async def patch_vacancy(
     vacancy_id: UUID, payload: VacancyPatch, db: DBClient, _roles: RecruitmentAdmin
 ):
     return await service.update_vacancy(
-        db, vacancy_id, payload.model_dump(exclude_unset=True)
+        db, vacancy_id, payload.model_dump(mode="json", exclude_unset=True)
     )
 
 
@@ -174,7 +174,9 @@ async def get_application(application_id: UUID, db: DBClient):
 async def create_application(
     payload: ApplicationCreate, db: DBClient, _roles: RecruitmentAdmin
 ):
-    return await service.create_application(db, payload.model_dump(exclude_none=True))
+    return await service.create_application(
+        db, payload.model_dump(mode="json", exclude_none=True)
+    )
 
 
 @router.patch("/applications/{application_id}/status", response_model=ApplicationRead)
@@ -210,7 +212,7 @@ async def get_interview(interview_id: UUID, db: DBClient):
 
 @router.post("/interviews", response_model=InterviewRead, status_code=status.HTTP_201_CREATED)
 async def create_interview(payload: InterviewCreate, db: DBClient, _roles: RecruitmentAdmin):
-    return await service.create_interview(db, payload.model_dump())
+    return await service.create_interview(db, payload.model_dump(mode="json"))
 
 
 @router.patch("/interviews/{interview_id}", response_model=InterviewRead)
@@ -218,7 +220,7 @@ async def patch_interview(
     interview_id: UUID, payload: InterviewPatch, db: DBClient, _roles: RecruitmentAdmin
 ):
     return await service.update_interview(
-        db, interview_id, payload.model_dump(exclude_unset=True)
+        db, interview_id, payload.model_dump(mode="json", exclude_unset=True)
     )
 
 
@@ -243,7 +245,9 @@ async def add_participant(
     db: DBClient,
     _roles: RecruitmentAdmin,
 ):
-    return await service.add_participant(db, interview_id, payload.model_dump(exclude_none=True))
+    return await service.add_participant(
+        db, interview_id, payload.model_dump(mode="json", exclude_none=True)
+    )
 
 
 @router.patch(
